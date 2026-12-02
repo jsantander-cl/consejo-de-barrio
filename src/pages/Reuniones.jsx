@@ -4,6 +4,39 @@ import { Plus, Calendar, User, FileText, Loader2, Users, AlertCircle } from 'luc
 import { Card, StatusBadge } from '../components/ui.jsx'
 import { supabase } from '../lib/supabaseClient.js'
 
+const SECCIONES_CONSEJO_INFO = [
+  {
+    id: '1',
+    titulo: 'Apertura y Espíritu de Consejo',
+    subtitulo: 'Devocional, doctrina y revisión de acuerdos anteriores'
+  },
+  {
+    id: '2',
+    titulo: 'Obra de Salvación y Exaltación (Ministración)',
+    subtitulo: 'Familias prioritarias, necesidades de bienestar y rescate'
+  },
+  {
+    id: '3',
+    titulo: 'Fortalecimiento de Jóvenes y Niños',
+    subtitulo: 'Sacerdocio Aarónico, Mujeres Jóvenes y Primaria'
+  },
+  {
+    id: '4',
+    titulo: 'Obra Misional e Historia Familiar / Templo',
+    subtitulo: 'Progreso de conversos, amigos investigadores y recomendaciones'
+  },
+  {
+    id: '5',
+    titulo: 'Coordinación de Actividades y Calendario',
+    subtitulo: 'Aprobación de eventos, programación y asignaciones'
+  },
+  {
+    id: '6',
+    titulo: 'Asuntos Adicionales y Cierre',
+    subtitulo: 'Información general y oración final'
+  }
+]
+
 export default function Reuniones() {
   const navigate = useNavigate()
   const [reuniones, setReuniones] = useState([])
@@ -55,6 +88,15 @@ export default function Reuniones() {
     return `${dia}-${mes}-${anio}`
   }
 
+  function escaparHTML(texto) {
+    return String(texto ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;')
+  }
+
   async function handleCrearReunion(e) {
     e.preventDefault()
     setErrorModal('')
@@ -69,7 +111,7 @@ export default function Reuniones() {
     try {
       const payload = { 
         fecha: nuevaFecha, 
-        tipo: 'consejo_barrio', // Ajustado exactamente al formato que exige la base de datos
+        tipo: 'consejo_barrio',
         estado: 'planificada'
       }
 
@@ -118,19 +160,9 @@ export default function Reuniones() {
       return
     }
 
-    const TITULOS_SECCIONES = {
-      '1': 'Apertura y Espíritu de Consejo',
-      '2': 'Obra de Salvación y Exaltación (Ministración)',
-      '3': 'Fortalecimiento de Jóvenes y Niños',
-      '4': 'Obra Misional e Historia Familiar / Templo',
-      '5': 'Coordinación de Actividades y Calendario',
-      '6': 'Asuntos Adicionales y Cierre'
-    }
-
-    const listaSecciones = []
-
+    const notasPorSeccion = {}
     if (notasData) {
-      notasData.forEach(item => {
+      notasData.forEach((item) => {
         let generalTexto = ''
         let subObj = {}
 
@@ -155,35 +187,46 @@ export default function Reuniones() {
           }
         })
 
-        if ((generalTexto && generalTexto.trim() !== '') || orgsConNotas.length > 0) {
-          listaSecciones.push({
-            seccionId: String(item.seccion_id),
-            estado: item.estado || 'Pendiente',
-            general: generalTexto,
-            orgs: orgsConNotas
-          })
+        notasPorSeccion[String(item.seccion_id)] = {
+          estado: item.estado || 'Pendiente',
+          general: generalTexto,
+          orgs: orgsConNotas
         }
       })
     }
+
+    const listaSecciones = SECCIONES_CONSEJO_INFO.map((secBase) => {
+      const guardado = notasPorSeccion[secBase.id]
+      return {
+        seccionId: secBase.id,
+        titulo: secBase.titulo,
+        subtitulo: secBase.subtitulo,
+        estado: guardado?.estado || 'Pendiente',
+        general: guardado?.general || '',
+        orgs: guardado?.orgs || []
+      }
+    })
 
     const htmlContenido = `
       <!DOCTYPE html>
       <html lang="es">
       <head>
         <meta charset="UTF-8">
-        <title>Informe - ${tituloReunion} (${fechaFormateada})</title>
+        <title>Informe - ${escaparHTML(tituloReunion)} (${escaparHTML(fechaFormateada)})</title>
         <style>
           body { font-family: Arial, sans-serif; color: #0f172a; margin: 40px; line-height: 1.5; }
           .header { border-bottom: 2px solid #0f172a; padding-bottom: 15px; margin-bottom: 25px; }
           .header h1 { font-size: 20px; color: #0f172a; margin: 0 0 5px 0; text-transform: uppercase; }
           .header p { font-size: 12px; color: #475569; margin: 3px 0; }
           .badge { display: inline-block; padding: 3px 8px; font-size: 10px; font-weight: bold; background: #e2e8f0; border-radius: 4px; text-transform: uppercase; margin-top: 5px; }
-          .seccion { margin-bottom: 24px; border: 1px solid #cbd5e1; border-radius: 12px; padding: 18px; page-break-inside: avoid; background: #ffffff; }
-          .seccion-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 14px; }
+          .seccion { margin-bottom: 20px; border: 1px solid #cbd5e1; border-radius: 12px; padding: 16px 18px; page-break-inside: avoid; background: #ffffff; }
+          .seccion-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 12px; }
           .seccion-titulo { font-size: 15px; font-weight: bold; color: #0f172a; }
-          .seccion-estado { font-size: 11px; font-weight: bold; color: #475569; background: #f1f5f9; padding: 3px 10px; border-radius: 6px; }
-          .org-lista { display: block; width: 100%; margin-top: 12px; }
-          .org-card { width: 100%; box-sizing: border-box; display: block; clear: both; background: #f8fafc; border-left: 4px solid #0284c7; padding: 12px 16px; border-radius: 6px; margin-bottom: 12px; }
+          .seccion-subtitulo { font-size: 11px; color: #64748b; margin-top: 2px; }
+          .seccion-estado { font-size: 11px; font-weight: bold; color: #475569; background: #f1f5f9; padding: 3px 10px; border-radius: 6px; white-space: nowrap; }
+          .sin-notas { font-size: 12px; color: #94a3b8; font-style: italic; margin: 4px 0 0 0; }
+          .org-lista { display: block; width: 100%; margin-top: 10px; }
+          .org-card { width: 100%; box-sizing: border-box; display: block; clear: both; background: #f8fafc; border-left: 4px solid #0284c7; padding: 12px 16px; border-radius: 6px; margin-bottom: 10px; }
           .org-nombre { font-size: 13px; font-weight: bold; color: #0369a1; margin-bottom: 6px; }
           .texto-nota { font-size: 12px; color: #334155; white-space: pre-wrap; line-height: 1.5; }
           .footer { margin-top: 40px; text-align: center; font-size: 10px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 10px; }
@@ -192,41 +235,46 @@ export default function Reuniones() {
       <body>
         <div class="header">
           <h1>Consejo de Barrio · Barrio Cerro Moreno</h1>
-          <p><strong>${tituloReunion}</strong></p>
-          <p>Fecha: ${fechaFormateada} | Preside: ${presideNombre}</p>
-          <span class="badge">Estado: ${reunion.estado}</span>
+          <p><strong>${escaparHTML(tituloReunion)}</strong></p>
+          <p>Fecha: ${escaparHTML(fechaFormateada)} | Preside: ${escaparHTML(presideNombre)}</p>
+          <span class="badge">Estado: ${escaparHTML(reunion.estado)}</span>
         </div>
         <h3 style="font-size: 16px; margin-bottom: 16px; color: #0f172a;">Resumen Ejecutivo de la Sesión</h3>
         ${
-          listaSecciones.length === 0
-            ? '<p style="font-size: 12px; color: #64748b; font-style: italic;">No hay notas ni informes registrados para esta sesión.</p>'
-            : listaSecciones.map(sec => {
-                const tituloNombre = TITULOS_SECCIONES[sec.seccionId] || `Punto #${sec.seccionId}`
-                return `
-                  <div class="seccion">
-                    <div class="seccion-header">
-                      <span class="seccion-titulo">${sec.seccionId}.${tituloNombre}</span>
-                      <span class="seccion-estado">${sec.estado}</span>
-                    </div>
-                    ${sec.general ? `
-                      <div style="margin-bottom: 14px;">
-                        <span style="font-size: 11px; font-weight: bold; color: #64748b; text-transform: uppercase;">Notas Generales:</span>
-                        <div class="texto-nota" style="margin-top: 4px;">${sec.general}</div>
-                      </div>
-                    ` : ''}
-                    ${sec.orgs.length > 0 ? `
-                      <div class="org-lista">
-                        ${sec.orgs.map(o => `
-                          <div class="org-card">
-                            <div class="org-nombre">📌 ${o.org}</div>
-                            <div class="texto-nota">${o.texto}</div>
-                          </div>
-                        `).join('')}
-                      </div>
-                    ` : ''}
+          listaSecciones.map(sec => {
+            const tieneGeneral = sec.general && sec.general.trim() !== ''
+            const tieneOrgs = sec.orgs.length > 0
+            return `
+              <div class="seccion">
+                <div class="seccion-header">
+                  <div>
+                    <div class="seccion-titulo">${escaparHTML(sec.seccionId)}. ${escaparHTML(sec.titulo)}</div>
+                    <div class="seccion-subtitulo">${escaparHTML(sec.subtitulo)}</div>
                   </div>
-                `
-              }).join('')
+                  <span class="seccion-estado">${escaparHTML(sec.estado)}</span>
+                </div>
+                ${tieneGeneral ? `
+                  <div style="margin-bottom: 14px;">
+                    <span style="font-size: 11px; font-weight: bold; color: #64748b; text-transform: uppercase;">Notas Generales:</span>
+                    <div class="texto-nota" style="margin-top: 4px;">${escaparHTML(sec.general)}</div>
+                  </div>
+                ` : ''}
+                ${tieneOrgs ? `
+                  <div class="org-lista">
+                    ${sec.orgs.map(o => `
+                      <div class="org-card">
+                        <div class="org-nombre">📌 ${escaparHTML(o.org)}</div>
+                        <div class="texto-nota">${escaparHTML(o.texto)}</div>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : ''}
+                ${(!tieneGeneral && !tieneOrgs) ? `
+                  <p class="sin-notas">Sin notas ni acuerdos registrados en este punto.</p>
+                ` : ''}
+              </div>
+            `
+          }).join('')
         }
         <div class="footer">
           Generado automáticamente por la plataforma Consejo de Barrio · ${new Date().toLocaleDateString('es-ES')}
